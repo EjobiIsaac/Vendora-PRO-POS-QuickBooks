@@ -6,7 +6,6 @@
 
 function setPay(method){
   payMethod = method;
-  // Update button styles
   document.querySelectorAll('.pay-btn').forEach(b => {
     b.classList.remove('bg-indigo-600','text-white');
     b.classList.add('bg-slate-200');
@@ -102,9 +101,8 @@ function clearCart(){
   document.getElementById('amountPaid').value = '';
   document.getElementById('cartDisc').value = 0;
   renderCart();
-}
-
-function cartTotals(){
+  }
+    function cartTotals(){
   let sub = cart.reduce((a,c)=>a + c.price*c.qty, 0);
   let disc = Number(document.getElementById('cartDisc')?.value || 0);
   if(disc < 0) disc = 0;
@@ -143,17 +141,14 @@ function renderCart(){
   document.getElementById('cartTotal').innerText = money(t.total);
   let vl = document.getElementById('vatLabel'); if(vl) vl.innerText = t.vatRate;
 
-  // Change
   let paid = Number(document.getElementById('amountPaid')?.value || 0);
   let change = paid - t.total;
   let chEl = document.getElementById('changeAmt');
   if(chEl) chEl.innerText = money(change > 0 ? change : 0);
 
-  // Sale No
   let sn = document.getElementById('saleNo'); if(sn) sn.innerText = genSaleNo();
 }
 
-// Update change live when typing amount paid
 document.addEventListener('input', (e)=>{
   if(e.target && e.target.id === 'amountPaid'){ renderCart(); }
 });
@@ -172,10 +167,8 @@ function checkout(){
   }
   let paid = Number(document.getElementById('amountPaid')?.value || 0);
 
-  // Credit / Debt logic
   if(payMethod === 'Credit'){
     if(!customer){ alert('For Credit, you MUST select a customer first.'); return; }
-    // Credit = customer owes full total, paid = 0 for now
     paid = 0;
   } else {
     if(paid < t.total){
@@ -213,11 +206,11 @@ function checkout(){
     customer.balance = Number(customer.balance||0) + sale.balance;
   }
 
-  // 3. Save sale
+  // 3. Save sale (automatically syncs to SQLite vendora.db)
   DB.sales.push(sale);
   saveDB();
 
-  // 4. Print receipt
+  // 4. Print receipt (In-page print, works inside PyWebView EXE without blocked popups)
   printReceipt(sale);
 
   // 5. Reset
@@ -225,34 +218,65 @@ function checkout(){
   renderDashboard();
   if(typeof renderPOSProducts === 'function') renderPOSProducts();
   if(typeof fillCustomerDropdown === 'function') fillCustomerDropdown();
-  alert('Sale ' + sale.no + ' completed! Total: ' + money(sale.total));
 }
 
-// ---------- RECEIPT ----------
+// ---------- IN-PAGE RECEIPT PRINT (EXE Safe) ----------
 function printReceipt(sale){
-  let w = window.open('', '_blank', 'width=320,height=600');
-  if(!w) return;
   let itemsHtml = sale.items.map(it => `
     <div style="display:flex;justify-content:space-between;font-size:12px;">
       <span>${it.name} - ${it.variantName} x${it.qty}</span><span>${fmt(it.price*it.qty)}</span>
     </div>
   `).join('');
-  w.document.write(`
-    <html><head><title>Receipt ${sale.no}</title><style>body{font-family:monospace;padding:10px} .c{text-align:center} hr{border-top:1px dashed #000}</style></head>
-    <body>
-      <div class="c"><b>${DB.settings.bizName}</b><br>${DB.settings.bizPhone||''}<br>Receipt: ${sale.no}</div><hr>
-      <div style="font-size:12px;">Date: ${new Date(sale.date).toLocaleString()}<br>Customer: ${sale.customer}<br>Payment: ${sale.payMethod}</div><hr>
-      ${itemsHtml}<hr>
-      <div style="font-size:12px;display:flex;justify-content:space-between;"><span>Subtotal</span><span>${fmt(sale.subtotal)}</span></div>
-      <div style="font-size:12px;display:flex;justify-content:space-between;"><span>Discount</span><span>${fmt(sale.discount)}</span></div>
-      <div style="font-size:12px;display:flex;justify-content:space-between;"><span>VAT (${DB.settings.vatRate}%)</span><span>${fmt(sale.vat)}</span></div>
-      <div style="font-size:14px;display:flex;justify-content:space-between;"><b>TOTAL</b><b>${fmt(sale.total)}</b></div>
-      <div style="font-size:12px;display:flex;justify-content:space-between;"><span>Paid</span><span>${fmt(sale.amountPaid)}</span></div>
-      <div style="font-size:12px;display:flex;justify-content:space-between;"><span>Change</span><span>${fmt(sale.change)}</span></div>
-      ${sale.balance>0 ? `<div style="font-size:12px;color:red;">Balance Owed: ${fmt(sale.balance)}</div>` : ''}
-      <hr><div class="c" style="font-size:11px;">Thank you! Come again.<br>Powered by Vendora PRO</div>
-      <script>window.print(); setTimeout(()=>window.close(), 500);<\/script>
-    </body></html>
-  `);
-  w.document.close();
-}
+
+  let printBox = document.getElementById('receiptPrintArea');
+  if(!printBox){
+    printBox = document.createElement('div');
+    printBox.id = 'receiptPrintArea';
+    document.body.appendChild(printBox);
+  }
+
+  let styleTag = document.getElementById('receiptPrintStyle');
+  if(!styleTag){
+    styleTag = document.createElement('style');
+    styleTag.id = 'receiptPrintStyle';
+    styleTag.textContent = `
+      #receiptPrintArea { display: none; }
+      @media print {
+        body * { visibility: hidden; }
+        #receiptPrintArea, #receiptPrintArea * { visibility: visible; }
+        #receiptPrintArea {
+          display: block !important;
+          position: absolute;
+          left: 0; top: 0;
+          width: 80mm;
+          font-family: monospace;
+          padding: 10px;
+          color: #000;
+          background: #fff;
+        }
+      }
+    `;
+    document.head.appendChild(styleTag);
+  }
+
+  printBox.innerHTML = `
+    <div style="text-align:center;"><b>${DB.settings.bizName || 'Vendora PRO'}</b><br>${DB.settings.bizPhone||''}<br>Receipt: ${sale.no}</div>
+    <hr style="border-top:1px dashed #000;margin:6px 0;">
+    <div style="font-size:12px;">Date: ${new Date(sale.date).toLocaleString()}<br>Customer: ${sale.customer}<br>Payment: ${sale.payMethod}</div>
+    <hr style="border-top:1px dashed #000;margin:6px 0;">
+    ${itemsHtml}
+    <hr style="border-top:1px dashed #000;margin:6px 0;">
+    <div style="font-size:12px;display:flex;justify-content:space-between;"><span>Subtotal</span><span>${fmt(sale.subtotal)}</span></div>
+    <div style="font-size:12px;display:flex;justify-content:space-between;"><span>Discount</span><span>${fmt(sale.discount)}</span></div>
+    <div style="font-size:12px;display:flex;justify-content:space-between;"><span>VAT (${DB.settings.vatRate}%)</span><span>${fmt(sale.vat)}</span></div>
+    <div style="font-size:14px;display:flex;justify-content:space-between;"><b>TOTAL</b><b>${fmt(sale.total)}</b></div>
+    <div style="font-size:12px;display:flex;justify-content:space-between;"><span>Paid</span><span>${fmt(sale.amountPaid)}</span></div>
+    <div style="font-size:12px;display:flex;justify-content:space-between;"><span>Change</span><span>${fmt(sale.change)}</span></div>
+    ${sale.balance>0 ? `<div style="font-size:12px;color:red;">Balance Owed: ${fmt(sale.balance)}</div>` : ''}
+    <hr style="border-top:1px dashed #000;margin:6px 0;">
+    <div style="text-align:center;font-size:11px;">Thank you! Come again.<br>Powered by Vendora PRO</div>
+  `;
+
+  window.print();
+                                 }
+    
