@@ -15,8 +15,11 @@ PHONES = "0770960837 / 0702788215"
 TRIAL_DAYS = 14
 
 # Safe for GitHub: set VENDORA_SECRET in your PC environment or GitHub Actions Secrets
-SECRET = os.environ.get("VENDORA_SECRET", "CHANGE-ME-BEFORE-BUILD")
-
+try:
+    from _secret import SECRET
+except ImportError:
+    SECRET = os.environ.get("VENDORA_SECRET", "CHANGE-ME-BEFORE-BUILD")
+        
 BASE = os.path.join(os.path.expanduser("~"), ".VendoraPRO")
 os.makedirs(BASE, exist_ok=True)
 STATE_FILE = os.path.join(BASE, "state.dat")
