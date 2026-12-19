@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Vendora PRO - POS + Accounting Enterprise</title>
-<!-- Local offline libraries (Works 100% without internet) -->
 <link rel="stylesheet" href="css/tailwind.css">
 <script src="js/xlsx.full.min.js"></script>
 <link rel="stylesheet" href="css/style.css">
@@ -28,19 +27,20 @@
   </div>
 
   <div class="flex">
-    <div class="w-[210px] bg-white h-[calc(100vh-60px)] sticky top-[60px] p-3 hidden md:block border-r shadow-sm">
+    <div class="w-[210px] bg-white h-[calc(100vh-60px)] sticky top-[60px] p-3 hidden md:block border-r shadow-sm overflow-y-auto">
       <p class="text-[10px] font-bold text-slate-400 px-2 mb-2">MENU</p>
       <div id="menu" class="space-y-1"></div>
-      <div class="mt-6 bg-indigo-50 p-3 rounded-xl">
-        <p class="text-[11px] font-bold">Business Settings</p>
-        <input id="bizName" oninput="saveSettings()" placeholder="Business Name" class="w-full text-xs border p-2 rounded-lg mt-1">
-        <input id="bizPhone" oninput="saveSettings()" placeholder="Phone / TIN" class="w-full text-xs border p-2 rounded-lg mt-1">
-        <label class="text-[10px]">Currency</label>
-        <select id="currency" onchange="saveSettings()" class="w-full text-xs border p-2 rounded-lg">
+      <div class="mt-4 bg-indigo-50 p-3 rounded-xl">
+        <p class="text-[11px] font-bold">Quick Shop Settings</p>
+        <input id="bizName" placeholder="Business Name" class="w-full text-xs border p-2 rounded-lg mt-1 bg-white">
+        <input id="bizPhone" placeholder="Phone / TIN" class="w-full text-xs border p-2 rounded-lg mt-1 bg-white">
+        <label class="text-[10px] block mt-1">Currency</label>
+        <select id="currency" class="w-full text-xs border p-2 rounded-lg bg-white">
           <option>UGX</option><option>KES</option><option>TZS</option><option>USD</option><option>NGN</option><option>ZAR</option>
         </select>
-        <label class="text-[10px]">VAT %</label>
-        <input id="vatRate" type="number" value="18" oninput="saveSettings()" class="w-full text-xs border p-2 rounded-lg">
+        <label class="text-[10px] block mt-1">Tax / VAT % (Optional, 0 = Off)</label>
+        <input id="vatRate" type="number" min="0" value="0" class="w-full text-xs border p-2 rounded-lg bg-white">
+        <button onclick="saveSettings(true)" class="w-full mt-2 bg-indigo-600 text-white text-xs py-2 rounded-lg font-bold">💾 Save Settings</button>
       </div>
       <button onclick="exportQuickBooks()" class="w-full mt-3 bg-[#0f172a] text-white text-xs py-2.5 rounded-lg font-bold">📤 Export to QuickBooks</button>
       <button onclick="exportExcel()" class="w-full mt-2 bg-emerald-600 text-white text-xs py-2.5 rounded-lg font-bold">📊 Export Excel Report</button>
@@ -69,7 +69,7 @@
             <div class="border-t pt-2 text-sm space-y-1">
               <div class="flex justify-between"><span>Subtotal</span><b id="cartSub">0</b></div>
               <div class="flex justify-between"><span>Discount</span><input id="cartDisc" type="number" value="0" oninput="renderCart()" class="w-20 border rounded px-1 text-right"></div>
-              <div class="flex justify-between"><span>VAT (<span id="vatLabel">18</span>%)</span><b id="cartVat">0</b></div>
+              <div id="vatRow" class="flex justify-between"><span>Tax / VAT (<span id="vatLabel">0</span>%)</span><b id="cartVat">0</b></div>
               <div class="flex justify-between text-lg font-black"><span>TOTAL</span><span id="cartTotal" class="text-indigo-600">0</span></div>
             </div>
             <div class="grid grid-cols-3 gap-1 mt-3">
@@ -93,7 +93,9 @@
         <div class="flex justify-between items-center mb-3"><h2 class="text-xl font-black">Products & Variants</h2><button onclick="openProductModal()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-xs font-bold">+ Add Product with Variants</button></div>
         <input id="prodSearch" oninput="renderProducts()" placeholder="Search products..." class="w-full p-3 rounded-xl border bg-white mb-3">
         <div id="productList" class="space-y-3"></div>
-      </div><div id="page-stock" class="page hidden">
+      </div>
+
+      <div id="page-stock" class="page hidden">
         <h2 class="text-xl font-black mb-3">Stock Management - Per Variant</h2>
         <div class="bg-white p-4 rounded-2xl shadow-sm mb-3 grid md:grid-cols-4 gap-2">
           <select id="stockProd" class="border p-2 rounded-lg text-xs"></select>
@@ -104,7 +106,11 @@
         <div id="stockList" class="bg-white rounded-2xl shadow-sm p-4 text-xs"></div>
       </div>
 
-      <div id="page-sales" class="page hidden"><h2 class="text-xl font-black mb-3">Sales History</h2><div id="salesList" class="space-y-2"></div></div>
+      <div id="page-sales" class="page hidden">
+        <h2 class="text-xl font-black mb-3">Sales History</h2>
+        <input id="salesSearch" oninput="renderSales()" placeholder="Search receipt #, customer, item..." class="w-full p-3 rounded-xl border bg-white mb-3 text-xs">
+        <div id="salesList" class="space-y-2"></div>
+      </div>
 
       <div id="page-customers" class="page hidden">
         <h2 class="text-xl font-black mb-3">Customers & Credit</h2>
@@ -113,44 +119,51 @@
       </div>
 
       <div id="page-expenses" class="page hidden">
-        <h2 class="text-xl font-black mb-3">Expenses</h2>
+        <h2 class="text-xl font-black mb-3">Expenses <span class="text-sm font-normal text-slate-500">(Total: <b id="totalExp">0</b>)</span></h2>
         <div class="bg-white p-3 rounded-2xl grid md:grid-cols-4 gap-2 mb-3">
-          <input id="expTitle" placeholder="Expense e.g. Rent" class="border p-2 rounded-lg text-xs"><input id="expAmt" type="number" placeholder="Amount" class="border p-2 rounded-lg text-xs"><select id="expCat" class="border p-2 rounded-lg text-xs"><option>Rent</option><option>Transport</option><option>Salaries</option><option>Utilities</option><option>Stock Purchase</option><option>Other</option></select><button onclick="addExpense()" class="bg-red-600 text-white rounded-lg text-xs font-bold">Add Expense</button>
+          <input id="expTitle" placeholder="Expense e.g. Rent" class="border p-2 rounded-lg text-xs"><input id="expAmount" type="number" placeholder="Amount" class="border p-2 rounded-lg text-xs"><select id="expCat" class="border p-2 rounded-lg text-xs"><option>Rent</option><option>Transport</option><option>Salaries</option><option>Utilities</option><option>Stock Purchase</option><option>Other</option></select><button onclick="addExpense()" class="bg-red-600 text-white rounded-lg text-xs font-bold">Add Expense</button>
         </div>
         <div id="expList" class="space-y-2"></div>
       </div>
 
       <div id="page-accounting" class="page hidden">
-        <h2 class="text-xl font-black mb-3">Accounting - Ledger (Auto from POS)</h2>
-        <div class="grid md:grid-cols-3 gap-3 mb-3">
-          <div class="bg-white p-4 rounded-2xl"><p class="text-xs">Total Income (Sales)</p><b id="accIncome" class="text-emerald-600 text-lg">0</b></div>
-          <div class="bg-white p-4 rounded-2xl"><p class="text-xs">Total Expenses</p><b id="accExp" class="text-red-600 text-lg">0</b></div>
-          <div class="bg-white p-4 rounded-2xl"><p class="text-xs">Net Profit</p><b id="accProfit" class="text-lg">0</b></div>
-        </div>
-        <div class="bg-white p-4 rounded-2xl"><h4 class="font-bold text-sm mb-2">General Ledger</h4><div id="ledgerList" class="text-xs space-y-1 max-h-[400px] overflow-auto"></div></div>
+        <h2 class="text-xl font-black mb-3">Accounting - Profit & Loss + General Ledger</h2>
+        <div id="acctList"></div>
       </div>
+            <div id="page-settings" class="page hidden">
+        <h2 class="text-xl font-black mb-3">Business Settings, License & Backup</h2>
+        <div class="bg-white p-5 rounded-2xl space-y-3 mb-4 shadow-sm">
+          <h3 class="font-bold text-sm text-indigo-600">🏪 Business & Receipt Settings</h3>
+          <div class="grid md:grid-cols-2 gap-3 text-xs">
+            <div><label class="font-bold block mb-1">Business / Shop Name</label><input id="setBizName" placeholder="e.g. Seeta General Stores" class="w-full border p-2.5 rounded-lg"></div>
+            <div><label class="font-bold block mb-1">Phone / TIN Number</label><input id="setBizPhone" placeholder="e.g. 0770 000 000 / TIN 100..." class="w-full border p-2.5 rounded-lg"></div>
+            <div><label class="font-bold block mb-1">Physical Address / Branch</label><input id="setBizAddress" placeholder="e.g. Seeta - Mukono Highway" class="w-full border p-2.5 rounded-lg"></div>
+            <div><label class="font-bold block mb-1">Currency</label>
+              <select id="setCurrency" class="w-full border p-2.5 rounded-lg bg-white"><option>UGX</option><option>KES</option><option>TZS</option><option>USD</option><option>NGN</option><option>ZAR</option></select>
+            </div>
+            <div><label class="font-bold block mb-1">Tax / VAT % (Default 0 = No extra charge)</label><input id="setVatRate" type="number" min="0" value="0" class="w-full border p-2.5 rounded-lg"></div>
+            <div><label class="font-bold block mb-1">Receipt Footer Message</label><input id="setFooter" placeholder="Thank you for shopping with us!" class="w-full border p-2.5 rounded-lg"></div>
+          </div>
+          <button onclick="saveSettingsFromPage()" class="bg-indigo-600 text-white px-5 py-2.5 rounded-xl font-bold text-xs">💾 SAVE BUSINESS SETTINGS</button>
+          <span id="settingsSavedMsg" class="text-xs text-emerald-600 font-bold ml-2"></span>
+        </div>
 
-      <div id="page-settings" class="page hidden">
-        <h2 class="text-xl font-black mb-3">Settings, Backup & Data</h2>
-        <div class="bg-white p-5 rounded-2xl space-y-3">
+        <div class="bg-white p-5 rounded-2xl space-y-3 shadow-sm">
           <div class="bg-slate-50 border p-3 rounded-xl flex flex-wrap justify-between items-center gap-2 text-xs">
-            <div>
-              <span class="text-slate-500">Machine ID:</span>
-              <b id="machineIdDisplay" class="font-mono text-indigo-600 ml-1">Loading...</b>
+            <div class="flex items-center gap-2">
+              <span class="text-slate-500">Machine / Device ID:</span>
+              <b id="machineIdDisplay" class="font-mono text-indigo-600">Checking...</b>
+              <button onclick="copyMachineId()" class="bg-indigo-600 text-white px-2 py-0.5 rounded text-[10px] font-bold">Copy</button>
             </div>
-            <div>
-              <span class="text-slate-500">License Status:</span>
-              <b id="licenseStatusDisplay" class="ml-1 text-amber-600">Checking...</b>
-            </div>
+            <div><span class="text-slate-500">License:</span><b id="licenseStatusDisplay" class="ml-1 text-amber-600">Checking...</b></div>
           </div>
-          <p class="text-xs text-slate-500">All records are automatically saved to your permanent SQLite database. You can also export backups below.</p>
+          <p class="text-xs text-slate-500">All records save automatically to SQLite with daily rolling backups.</p>
           <div class="grid md:grid-cols-4 gap-2">
-            <button onclick="backupAll()" class="bg-emerald-600 text-white py-3 rounded-xl font-bold text-sm">💾 JSON BACKUP</button>
-            <button onclick="backupPhysicalDb()" class="bg-indigo-600 text-white py-3 rounded-xl font-bold text-sm">🗄️ BACKUP DB FILE</button>
-            <button onclick="document.getElementById('restoreFile').click()" class="bg-amber-500 py-3 rounded-xl font-bold text-sm">↩ RESTORE JSON</button>
-            <button onclick="resetAllSystemData()" class="bg-red-600 text-white py-3 rounded-xl font-bold text-sm">🗑️ RESET ALL DATA</button>
+            <button onclick="backupAll()" class="bg-emerald-600 text-white py-3 rounded-xl font-bold text-xs">💾 JSON BACKUP</button>
+            <button onclick="backupPhysicalDb()" class="bg-indigo-600 text-white py-3 rounded-xl font-bold text-xs">🗄️ BACKUP DB FILE</button>
+            <button onclick="document.getElementById('restoreFile').click()" class="bg-amber-500 py-3 rounded-xl font-bold text-xs">↩ RESTORE JSON</button>
+            <button onclick="resetAllSystemData()" class="bg-red-600 text-white py-3 rounded-xl font-bold text-xs">🗑️ RESET ALL DATA</button>
           </div>
-          <p class="text-[11px]">Backup File: <b id="backupName">vendora-backup.json</b></p>
           <p class="text-[11px] text-slate-500">© Savvy Soft Technologies - 0770960837 / 0702788215</p>
         </div>
       </div>
@@ -160,126 +173,99 @@
   <div id="prodModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-[60] p-4">
     <div class="bg-white w-full max-w-[600px] rounded-2xl p-5 max-h-[90vh] overflow-auto">
       <h3 class="font-black text-lg">Add Product + Variants</h3>
-      <p class="text-xs text-slate-500 mb-3">Example: Coca-Cola → 300ml, 500ml, 1L - each own price, barcode, stock.</p>
-      <input id="pName" placeholder="Product Name e.g. Coca-Cola" class="w-full border p-2.5 rounded-lg mb-2">
+      <input id="pName" placeholder="Product Name e.g. Coca-Cola" class="w-full border p-2.5 rounded-lg mb-2 mt-2">
       <input id="pCat" placeholder="Category e.g. Drinks, Shoes, Food" class="w-full border p-2.5 rounded-lg mb-2">
       <div class="flex justify-between items-center mt-2"><b class="text-sm">Variants</b><button onclick="addVariantRow()" class="bg-indigo-600 text-white px-3 py-1 rounded-lg text-xs">+ Add Variant</button></div>
       <div id="variantRows" class="space-y-2 mt-2"></div>
       <div class="flex gap-2 mt-4"><button onclick="saveProduct()" class="flex-1 bg-emerald-600 text-white py-3 rounded-xl font-bold">Save Product</button><button onclick="closeProductModal()" class="flex-1 bg-slate-200 py-3 rounded-xl font-bold">Cancel</button></div>
     </div>
   </div>
-
   <div id="varModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-[60] p-4">
-    <div class="bg-white w-full max-w-[400px] rounded-2xl p-5">
-      <h3 id="varModalTitle" class="font-black">Choose Variant</h3>
-      <div id="varOptions" class="space-y-2 mt-3"></div>
-      <button onclick="closeVarModal()" class="w-full bg-slate-200 py-2 rounded-lg mt-3 text-xs font-bold">Cancel</button>
-    </div>
+    <div class="bg-white w-full max-w-[400px] rounded-2xl p-5"><h3 id="varModalTitle" class="font-black">Choose Variant</h3><div id="varOptions" class="space-y-2 mt-3"></div><button onclick="closeVarModal()" class="w-full bg-slate-200 py-2 rounded-lg mt-3 text-xs font-bold">Cancel</button></div>
   </div>
 </div>
 
-<!-- SQLite Storage Bridge & License Sync with app.py -->
 <script>
+function getBrowserFallbackId() {
+  let id = localStorage.getItem('vendora_browser_id');
+  if (!id) {
+    id = 'WEB-' + Math.random().toString(36).substring(2, 10).toUpperCase();
+    localStorage.setItem('vendora_browser_id', id);
+  }
+  return id;
+}
+function copyMachineId() {
+  const txt = document.getElementById('machineIdDisplay')?.innerText;
+  if (txt && txt !== 'Checking...') {
+    navigator.clipboard?.writeText(txt);
+    alert('Machine ID copied: ' + txt);
+  }
+}
 (function() {
   const _origSetItem = localStorage.setItem.bind(localStorage);
   const _origRemoveItem = localStorage.removeItem.bind(localStorage);
   const _origClear = localStorage.clear.bind(localStorage);
+  localStorage.setItem = function(k, v) { _origSetItem(k, v); if (window.pywebview?.api) window.pywebview.api.set_item(k, v); };
+  localStorage.removeItem = function(k) { _origRemoveItem(k); if (window.pywebview?.api) window.pywebview.api.remove_item(k); };
+  localStorage.clear = function() { _origClear(); if (window.pywebview?.api) window.pywebview.api.clear_all_data(); };
 
-  localStorage.setItem = function(k, v) {
-    _origSetItem(k, v);
-    if (window.pywebview && window.pywebview.api) {
-      window.pywebview.api.set_item(k, v);
-    }
-  };
-
-  localStorage.removeItem = function(k) {
-    _origRemoveItem(k);
-    if (window.pywebview && window.pywebview.api) {
-      window.pywebview.api.remove_item(k);
-    }
-  };
-
-  localStorage.clear = function() {
-    _origClear();
-    if (window.pywebview && window.pywebview.api) {
-      window.pywebview.api.clear_all_data();
-    }
-  };
-
+  let synced = false;
   async function syncFromSQLite() {
-    if (!window.pywebview || !window.pywebview.api) return;
+    const mEl = document.getElementById('machineIdDisplay');
+    const lEl = document.getElementById('licenseStatusDisplay');
+    if (!window.pywebview || !window.pywebview.api) {
+      if (mEl && mEl.textContent === 'Checking...') mEl.textContent = getBrowserFallbackId();
+      if (lEl && lEl.textContent === 'Checking...') lEl.textContent = 'BROWSER PREVIEW';
+      return;
+    }
     try {
       const status = await window.pywebview.api.get_status();
       if (status) {
-        if (status.locked) {
-          window.location.href = 'lock.html';
-          return;
-        }
-        const mEl = document.getElementById('machineIdDisplay');
-        const lEl = document.getElementById('licenseStatusDisplay');
-        if (mEl) mEl.textContent = status.machine || 'N/A';
+        if (status.locked) { window.location.href = 'lock.html'; return; }
+        if (mEl) mEl.textContent = status.machine || getBrowserFallbackId();
         if (lEl) {
-          lEl.textContent = status.licensed ? 'ACTIVE (FULL VERSION)' : 'TRIAL MODE';
+          lEl.textContent = status.licensed ? 'ACTIVE (FULL VERSION)' : `TRIAL (${status.days_left} DAYS LEFT)`;
           lEl.className = status.licensed ? 'ml-1 text-emerald-600 font-bold' : 'ml-1 text-amber-600 font-bold';
         }
       }
-
+      if (synced) return;
+      synced = true;
       const dbData = await window.pywebview.api.load_all_data();
       const dbKeys = Object.keys(dbData || {});
-
       if (dbKeys.length > 0) {
-        let changed = false;
         for (const k of dbKeys) {
           const valStr = typeof dbData[k] === 'string' ? dbData[k] : JSON.stringify(dbData[k]);
-          if (localStorage.getItem(k) !== valStr) {
-            _origSetItem(k, valStr);
-            changed = true;
-          }
+          _origSetItem(k, valStr);
         }
-        if (changed && typeof init === 'function') {
-          init();
-        }
+        if (typeof init === 'function') init();
       } else if (localStorage.length > 0) {
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i);
           await window.pywebview.api.set_item(k, localStorage.getItem(k));
         }
       }
-    } catch (err) {
-      console.error('SQLite sync error:', err);
-    }
+    } catch (err) { console.error('SQLite sync error:', err); }
   }
-
   window.addEventListener('pywebviewready', syncFromSQLite);
+  syncFromSQLite();
+  setTimeout(syncFromSQLite, 400);
+  setTimeout(syncFromSQLite, 1200);
 })();
 
 async function backupPhysicalDb() {
-  if (window.pywebview && window.pywebview.api) {
+  if (window.pywebview?.api) {
     const res = await window.pywebview.api.backup_database_file();
-    if (res && res.ok) alert('Database backed up safely to:\n' + res.path);
-  } else {
-    backupAll();
-  }
+    if (res?.ok) alert('Database backed up safely to:\n' + res.path);
+  } else { backupAll(); }
 }
-
 async function resetAllSystemData() {
   if (confirm('Delete ALL data? Make backup first!')) {
-    if (window.pywebview && window.pywebview.api) {
-      await window.pywebview.api.clear_all_data();
-    }
+    if (window.pywebview?.api) await window.pywebview.api.clear_all_data();
     localStorage.clear();
     location.reload();
   }
 }
 </script>
-
-<script src="js/seed.js"></script>
-<script src="js/app.js"></script>
-<script src="js/products.js"></script>
-<script src="js/pos.js"></script>
-<script src="js/stock.js"></script>
-<script src="js/customers.js"></script>
-<script src="js/accounting.js"></script>
-<script src="js/backup.js"></script>
+<script src="js/seed.js"></script><script src="js/app.js"></script><script src="js/products.js"></script><script src="js/pos.js"></script><script src="js/stock.js"></script><script src="js/customers.js"></script><script src="js/accounting.js"></script><script src="js/backup.js"></script>
 </body>
-  </html>
+</html>
