@@ -155,7 +155,11 @@
               <b id="machineIdDisplay" class="font-mono text-indigo-600">Checking...</b>
               <button onclick="copyMachineId()" class="bg-indigo-600 text-white px-2 py-0.5 rounded text-[10px] font-bold">Copy</button>
             </div>
-            <div><span class="text-slate-500">License:</span><b id="licenseStatusDisplay" class="ml-1 text-amber-600">Checking...</b></div>
+            <div class="flex items-center gap-2">
+              <span class="text-slate-500">License:</span>
+              <b id="licenseStatusDisplay" class="text-amber-600">Checking...</b>
+              <button id="activateNowBtn" onclick="promptActivateKey()" class="bg-emerald-600 text-white px-2.5 py-1 rounded text-[10px] font-bold">🔑 Activate Key</button>
+            </div>
           </div>
           <p class="text-xs text-slate-500">All records save automatically to SQLite with daily rolling backups.</p>
           <div class="grid md:grid-cols-4 gap-2">
@@ -188,31 +192,30 @@
 <script>
 function getBrowserFallbackId() {
   let id = localStorage.getItem('vendora_browser_id');
-  if (!id) {
-    id = 'WEB-' + Math.random().toString(36).substring(2, 10).toUpperCase();
-    localStorage.setItem('vendora_browser_id', id);
-  }
+  if (!id) { id = 'WEB-' + Math.random().toString(36).substring(2, 10).toUpperCase(); localStorage.setItem('vendora_browser_id', id); }
   return id;
 }
 function copyMachineId() {
   const txt = document.getElementById('machineIdDisplay')?.innerText;
-  if (txt && txt !== 'Checking...') {
-    navigator.clipboard?.writeText(txt);
-    alert('Machine ID copied: ' + txt);
-  }
+  if (txt && txt !== 'Checking...') { navigator.clipboard?.writeText(txt); alert('Machine ID copied: ' + txt); }
+}
+async function promptActivateKey() {
+  if (!window.pywebview || !window.pywebview.api) { alert('License activation works inside the Windows desktop app (VendoraPRO.exe).'); return; }
+  const key = prompt('Enter your Vendora PRO License Key (SAVVY-VENDORA-...):');
+  if (!key || !key.trim()) return;
+  const res = await window.pywebview.api.activate(key.trim());
+  if (res && res.ok) { alert('✅ LICENSE ACTIVATED! Thank you for choosing Savvy Soft Technologies.'); location.reload(); }
+  else { alert((res && res.msg) || 'Invalid License Key. Call 0770960837 / 0702788215.'); }
 }
 (function() {
-  const _origSetItem = localStorage.setItem.bind(localStorage);
-  const _origRemoveItem = localStorage.removeItem.bind(localStorage);
-  const _origClear = localStorage.clear.bind(localStorage);
+  const _origSetItem = localStorage.setItem.bind(localStorage), _origRemoveItem = localStorage.removeItem.bind(localStorage), _origClear = localStorage.clear.bind(localStorage);
   localStorage.setItem = function(k, v) { _origSetItem(k, v); if (window.pywebview?.api) window.pywebview.api.set_item(k, v); };
   localStorage.removeItem = function(k) { _origRemoveItem(k); if (window.pywebview?.api) window.pywebview.api.remove_item(k); };
   localStorage.clear = function() { _origClear(); if (window.pywebview?.api) window.pywebview.api.clear_all_data(); };
 
   let synced = false;
   async function syncFromSQLite() {
-    const mEl = document.getElementById('machineIdDisplay');
-    const lEl = document.getElementById('licenseStatusDisplay');
+    const mEl = document.getElementById('machineIdDisplay'), lEl = document.getElementById('licenseStatusDisplay');
     if (!window.pywebview || !window.pywebview.api) {
       if (mEl && mEl.textContent === 'Checking...') mEl.textContent = getBrowserFallbackId();
       if (lEl && lEl.textContent === 'Checking...') lEl.textContent = 'BROWSER PREVIEW';
@@ -225,45 +228,33 @@ function copyMachineId() {
         if (mEl) mEl.textContent = status.machine || getBrowserFallbackId();
         if (lEl) {
           lEl.textContent = status.licensed ? 'ACTIVE (FULL VERSION)' : `TRIAL (${status.days_left} DAYS LEFT)`;
-          lEl.className = status.licensed ? 'ml-1 text-emerald-600 font-bold' : 'ml-1 text-amber-600 font-bold';
+          lEl.className = status.licensed ? 'text-emerald-600 font-bold' : 'text-amber-600 font-bold';
         }
+        const actBtn = document.getElementById('activateNowBtn');
+        if (actBtn && status.licensed) actBtn.style.display = 'none';
       }
       if (synced) return;
       synced = true;
       const dbData = await window.pywebview.api.load_all_data();
       const dbKeys = Object.keys(dbData || {});
       if (dbKeys.length > 0) {
-        for (const k of dbKeys) {
-          const valStr = typeof dbData[k] === 'string' ? dbData[k] : JSON.stringify(dbData[k]);
-          _origSetItem(k, valStr);
-        }
+        for (const k of dbKeys) { _origSetItem(k, typeof dbData[k] === 'string' ? dbData[k] : JSON.stringify(dbData[k])); }
         if (typeof init === 'function') init();
       } else if (localStorage.length > 0) {
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          await window.pywebview.api.set_item(k, localStorage.getItem(k));
-        }
+        for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); await window.pywebview.api.set_item(k, localStorage.getItem(k)); }
       }
     } catch (err) { console.error('SQLite sync error:', err); }
   }
   window.addEventListener('pywebviewready', syncFromSQLite);
-  syncFromSQLite();
-  setTimeout(syncFromSQLite, 400);
-  setTimeout(syncFromSQLite, 1200);
+  syncFromSQLite(); setTimeout(syncFromSQLite, 400); setTimeout(syncFromSQLite, 1200);
 })();
 
 async function backupPhysicalDb() {
-  if (window.pywebview?.api) {
-    const res = await window.pywebview.api.backup_database_file();
-    if (res?.ok) alert('Database backed up safely to:\n' + res.path);
-  } else { backupAll(); }
+  if (window.pywebview?.api) { const res = await window.pywebview.api.backup_database_file(); if (res?.ok) alert('Database backed up safely to:\n' + res.path); }
+  else { backupAll(); }
 }
 async function resetAllSystemData() {
-  if (confirm('Delete ALL data? Make backup first!')) {
-    if (window.pywebview?.api) await window.pywebview.api.clear_all_data();
-    localStorage.clear();
-    location.reload();
-  }
+  if (confirm('Delete ALL data? Make backup first!')) { if (window.pywebview?.api) await window.pywebview.api.clear_all_data(); localStorage.clear(); location.reload(); }
 }
 </script>
 <script src="js/seed.js"></script><script src="js/app.js"></script><script src="js/products.js"></script><script src="js/pos.js"></script><script src="js/stock.js"></script><script src="js/customers.js"></script><script src="js/accounting.js"></script><script src="js/backup.js"></script>
