@@ -64,8 +64,9 @@ def init_db():
     con.commit()
     con.close()
     auto_daily_backup()
+# --- API ---
 class Api:
-   def get_status(self):
+    def get_status(self):
         info = check_license()
         status = info.get("status", "trial")
         return {
@@ -131,7 +132,6 @@ class Api:
             return {"ok": True, "path": dest}
         return {"ok": False}
 
-
 if __name__ == "__main__":
     init_db()
     api = Api()
@@ -141,5 +141,11 @@ if __name__ == "__main__":
     win = webview.create_window(APP_NAME, url=html, js_api=api, width=1280, height=800)
     webview.start()
     
+            
 
+    
+    
+
+    
+    
     
