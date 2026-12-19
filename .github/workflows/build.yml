@@ -27,10 +27,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Inject Vendora Secret
+      - name: Inject Master Secret
         env:
-          VENDORA_SECRET: ${{ secrets.VENDORA_SECRET }}
-        run: echo "SECRET = '$env:VENDORA_SECRET'" > _secret.py
+          MASTER_SECRET: ${{ secrets.MASTER_SECRET }}
+        run: echo "SECRET = '$env:MASTER_SECRET'" > _secret.py
 
       - name: Build EXE with PyInstaller
         run: |
