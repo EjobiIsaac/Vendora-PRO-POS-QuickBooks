@@ -2,8 +2,8 @@ name: Build Vendora PRO Windows Installer
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -47,15 +47,10 @@ jobs:
       - name: Build Setup.exe with Inno Setup
         run: iscc installer.iss
 
-      - name: Upload Installer to GitHub Release
+      - name: Publish Installer to Permanent GitHub Release
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
         with:
+          tag_name: v1.0.0
+          name: Vendora PRO v1.0.0 (Windows Installer)
           files: Output/VendoraPRO_Setup.exe
-
-      - name: Upload Build Artifact (For Manual Runs)
-        uses: actions/upload-artifact@v4
-        with:
-          name: VendoraPRO-Windows-Installer
-          path: Output/VendoraPRO_Setup.exe
           
